@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+paho-mqtt
+pydantic
+jinja2
+requests

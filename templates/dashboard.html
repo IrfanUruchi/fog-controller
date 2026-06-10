@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI-Assisted Intelligent Fog Controller</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+    <div class="app-shell">
+        <header class="hero">
+            <div>
+                <div class="eyebrow">INTELLIGENT SYSTEMS / FOG ORCHESTRATION</div>
+                <h1>AI-Assisted Intelligent Fog Controller</h1>
+
+                <p>
+                    Distributed IoT orchestration with MQTT, Docker, desired-state reconciliation,
+                    smart deployment, CNN edge inference, risk analysis, and AI-assisted operational support.
+                </p>
+            </div>
+
+            <div class="platform-card">
+                <span>Platform Status</span>
+                <strong>ONLINE</strong>
+            </div>
+        </header>
+
+        <section class="metrics-grid">
+            <div class="metric-card">
+                <span>Controller</span>
+                <strong class="green">Running</strong>
+            </div>
+
+            <div class="metric-card">
+                <span>Nodes</span>
+                <strong id="nodeCount">0</strong>
+            </div>
+
+            <div class="metric-card">
+                <span>Services</span>
+                <strong id="serviceCount">0</strong>
+            </div>
+
+            <div class="metric-card">
+                <span>Events</span>
+                <strong id="eventCount">0</strong>
+            </div>
+
+            <div class="metric-card">
+                <span>AI Engine</span>
+                <strong class="green">Active</strong>
+            </div>
+        </section>
+
+        <main class="main-grid">
+            <section class="panel nodes-panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>Fog Nodes</h2>
+
+                        <p>
+                            Live telemetry, deployed workloads, desired state,
+                            Docker orchestration, and edge AI inference.
+                        </p>
+                    </div>
+
+                    <div class="actions">
+                        <button onclick="smartDeploy('integral-calculator')" class="btn btn-blue">
+                            Deploy Integral
+                        </button>
+
+                        <button onclick="smartDeploy('promatch')" class="btn btn-neutral">
+                            Deploy ProMatch
+                        </button>
+
+                        <button onclick="smartDeploy('fluidlab')" class="btn btn-neutral">
+                            Deploy FluidLab
+                        </button>
+
+                        <button onclick="smartDeploy('cnn-edge-classifier')" class="btn btn-blue">
+                            Deploy CNN
+                        </button>
+
+                        <button onclick="refreshAll()" class="btn btn-neutral">
+                            Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <div id="nodes" class="node-list"></div>
+            </section>
+
+            <aside class="side-stack">
+                <section class="panel ai-panel">
+                    <div class="panel-header compact">
+                        <div>
+                            <h2>AI Assistant</h2>
+                            <p>Local LLM decision-support layer.</p>
+                        </div>
+                    </div>
+
+                    <button onclick="loadAiSummary()" class="btn btn-blue full">
+                        Generate AI Summary
+                    </button>
+
+                    <div class="ai-meta">
+                        <span id="aiMode">waiting</span>
+                    </div>
+
+                    <div id="aiSummary" class="ai-output">
+                        No summary generated yet.
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-header compact">
+                        <div>
+                            <h2>Risk Analysis</h2>
+                            <p>Deterministic node scoring from metrics and events.</p>
+                        </div>
+                    </div>
+
+                    <div id="riskPanel" class="risk-list">
+                        <div class="muted">Loading risk state...</div>
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-header compact horizontal">
+                        <div>
+                            <h2>Incident Report</h2>
+                            <p>Recent operational issues and warnings.</p>
+                        </div>
+
+                        <button onclick="loadIncidents()" class="btn btn-red">
+                            Analyze
+                        </button>
+                    </div>
+
+                    <div id="incidentPanel" class="incident-output">
+                        No incident analysis generated yet.
+                    </div>
+                </section>
+            </aside>
+        </main>
+
+        <section class="bottom-grid">
+            <section class="panel">
+                <div class="panel-header compact">
+                    <div>
+                        <h2>Desired State</h2>
+                        <p>Controller target state used by the reconcile loop.</p>
+                    </div>
+                </div>
+
+                <pre id="desired" class="code-box"></pre>
+            </section>
+
+            <section class="panel">
+                <div class="panel-header compact">
+                    <div>
+                        <h2>Event Log</h2>
+                        <p>Recent controller decisions and orchestration actions.</p>
+                    </div>
+                </div>
+
+                <div id="events" class="event-list"></div>
+            </section>
+        </section>
+
+        <footer>
+            AI-Assisted Intelligent Fog Orchestration Platform
+        </footer>
+    </div>
+
+<script>
+
+const SERVICE_CATALOG = {
+
+    "integral-calculator": {
+        label: "Integral Calculator",
+        short: "Integral",
+        description: "Symbolic calculus workload with optional LLM explanations.",
+        url: "http://localhost:5050"
+    },
+
+    "promatch": {
+        label: "ProMatch",
+        short: "ProMatch",
+        description: "Constraint-based matching workload deployed at the fog edge.",
+        url: "http://localhost:3000"
+    },
+
+    "fluidlab": {
+        label: "FluidLab CFD",
+        short: "FluidLab",
+        description: "Engineering simulation workload for scientific edge computing.",
+        url: "http://localhost:8082"
+    },
+
+    "cnn-edge-classifier": {
+        label: "CNN Edge Classifier",
+        short: "CNN",
+        description: "Deep CNN/DCNN edge inference workload for image classification.",
+        url: "http://localhost:8600/ui"
+    }
+};
+
+async function getJson(url) {
+    const res = await fetch(url);
+    return await res.json();
+}
+
+async function postJson(url, data) {
+    const res = await fetch(url, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(data)
+    });
+
+    return await res.json();
+}
+
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+function serviceLabel(service) {
+    return SERVICE_CATALOG[service]?.label || service;
+}
+
+function serviceShort(service) {
+    return SERVICE_CATALOG[service]?.short || service;
+}
+
+function serviceUrl(service) {
+    return SERVICE_CATALOG[service]?.url || null;
+}
+
+function renderMarkdownLite(text) {
+    let safe = escapeHtml(text || "");
+    safe = safe.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+    safe = safe.replace(/`(.*?)`/g, "<code>$1</code>");
+    safe = safe.replace(/\n/g, "<br>");
+    return safe;
+}
+
+async function refreshAll() {
+
+    const nodes = await getJson("/nodes");
+    const desired = await getJson("/desired");
+    const events = await getJson("/events");
+
+    renderStats(nodes, events);
+    renderNodes(nodes, desired);
+    renderDesired(desired);
+    renderEvents(events);
+
+    await loadRisk();
+}
+
+function renderStats(nodes, events) {
+
+    const nodeIds = Object.keys(nodes);
+    let serviceCount = 0;
+
+    for (const nodeId of nodeIds) {
+        serviceCount += (nodes[nodeId].running_services || []).length;
+    }
+
+    document.getElementById("nodeCount").innerText = nodeIds.length;
+    document.getElementById("serviceCount").innerText = serviceCount;
+    document.getElementById("eventCount").innerText = events.length;
+}
+
+function renderNodes(nodes, desired) {
+
+    const root = document.getElementById("nodes");
+    root.innerHTML = "";
+
+    const nodeIds = Object.keys(nodes);
+
+    if (!nodeIds.length) {
+        root.innerHTML = `<div class="empty-state">No nodes connected.</div>`;
+        return;
+    }
+
+    for (const nodeId of nodeIds) {
+
+        const node = nodes[nodeId];
+        const metrics = node.metrics || {};
+        const running = node.running_services || [];
+        const wanted = desired[nodeId] || [];
+
+        const allowed =
+            (node.last_heartbeat && node.last_heartbeat.allowed_services)
+            || Object.keys(SERVICE_CATALOG);
+
+        const cpu = Number(metrics.cpu_percent || 0).toFixed(1);
+        const ram = Number(metrics.ram_percent || 0).toFixed(1);
+        const disk = Number(metrics.disk_percent || 0).toFixed(1);
+
+        let healthClass = "good";
+        let healthLabel = "Healthy";
+
+        if (cpu > 70 || ram > 80 || disk > 80) {
+            healthClass = "warn";
+            healthLabel = "Watch";
+        }
+
+        if (cpu > 85 || ram > 90 || disk > 90) {
+            healthClass = "bad";
+            healthLabel = "High Load";
+        }
+
+        const card = document.createElement("article");
+        card.className = "node-card";
+
+        card.innerHTML = `
+            <div class="node-top">
+
+                <div>
+                    <div class="node-name">${escapeHtml(nodeId)}</div>
+
+                    <div class="node-status ${healthClass}">
+                        <span></span>${healthLabel}
+                    </div>
+                </div>
+
+                <div class="metric-mini-grid">
+                    <div><span>CPU</span><strong>${cpu}%</strong></div>
+                    <div><span>RAM</span><strong>${ram}%</strong></div>
+                    <div><span>Disk</span><strong>${disk}%</strong></div>
+                </div>
+            </div>
+
+            <div class="node-section">
+                <div class="section-label">Running Services</div>
+
+                <div class="chips">
+
+                    ${
+                        running.length
+                        ? running.map(s => {
+
+                            const svc = s.service || "unknown";
+                            const url = serviceUrl(svc);
+
+                            return `
+                                <span class="chip chip-green">
+                                    ${escapeHtml(serviceShort(svc))}
+                                    <em>${escapeHtml(s.status || "unknown")}</em>
+                                </span>
+
+                                ${
+                                    url
+                                    ? `<a class="mini-btn mini-neutral" href="${url}" target="_blank">
+                                            Open ${escapeHtml(serviceShort(svc))}
+                                       </a>`
+                                    : ""
+                                }
+                            `;
+                        }).join("")
+                        : `<span class="empty-chip">none</span>`
+                    }
+
+                </div>
+            </div>
+
+            <div class="node-section">
+                <div class="section-label">Desired Services</div>
+
+                <div class="chips">
+
+                    ${
+                        wanted.length
+                        ? wanted.map(s =>
+                            `<span class="chip chip-blue">${escapeHtml(serviceShort(s))}</span>`
+                          ).join("")
+                        : `<span class="empty-chip">none</span>`
+                    }
+
+                </div>
+            </div>
+
+            <div class="node-section">
+                <div class="section-label">Service Catalog</div>
+
+                <div class="chips">
+
+                    ${
+                        allowed.map(service => `
+                            <span class="chip chip-blue">
+                                ${escapeHtml(serviceLabel(service))}
+                                <em>${escapeHtml(SERVICE_CATALOG[service]?.description || "workload")}</em>
+                            </span>
+                        `).join("")
+                    }
+
+                </div>
+            </div>
+
+            <div class="node-actions">
+
+                ${
+                    allowed.map(service => `
+
+                        <button
+                            onclick="enableService('${escapeHtml(nodeId)}', '${escapeHtml(service)}')"
+                            class="mini-btn mini-green">
+
+                            Enable ${escapeHtml(serviceShort(service))}
+                        </button>
+
+                        <button
+                            onclick="disableService('${escapeHtml(nodeId)}', '${escapeHtml(service)}')"
+                            class="mini-btn mini-red">
+
+                            Disable ${escapeHtml(serviceShort(service))}
+                        </button>
+
+                    `).join("")
+                }
+
+                <button
+                    onclick="clearServices('${escapeHtml(nodeId)}')"
+                    class="mini-btn mini-neutral">
+
+                    Clear all
+                </button>
+            </div>
+        `;
+
+        root.appendChild(card);
+    }
+}
+
+function renderDesired(desired) {
+    document.getElementById("desired").innerText =
+        JSON.stringify(desired, null, 2);
+}
+
+function renderEvents(events) {
+
+    const root = document.getElementById("events");
+    root.innerHTML = "";
+
+    if (!events.length) {
+        root.innerHTML = `<div class="empty-state">No events yet.</div>`;
+        return;
+    }
+
+    for (const ev of events) {
+
+        const item = document.createElement("div");
+        item.className = "event-card";
+
+        item.innerHTML = `
+            <div class="event-type">${escapeHtml(ev.type || "event")}</div>
+            <div class="event-message">${escapeHtml(ev.message || "")}</div>
+            <div class="event-time">
+                ${new Date((ev.timestamp || 0) * 1000).toLocaleString()}
+            </div>
+        `;
+
+        root.appendChild(item);
+    }
+}
+
+async function enableService(nodeId, service) {
+
+    const desired = await getJson("/desired");
+    const current = desired[nodeId] || [];
+
+    if (!current.includes(service)) {
+        current.push(service);
+    }
+
+    await postJson("/set-services", {
+        node_id: nodeId,
+        services: current
+    });
+
+    await refreshAll();
+}
+
+async function disableService(nodeId, service) {
+
+    const desired = await getJson("/desired");
+    const current = desired[nodeId] || [];
+
+    const next = current.filter(s => s !== service);
+
+    await postJson("/set-services", {
+        node_id: nodeId,
+        services: next
+    });
+
+    await refreshAll();
+}
+
+async function clearServices(nodeId) {
+
+    await postJson("/set-services", {
+        node_id: nodeId,
+        services: []
+    });
+
+    await refreshAll();
+}
+
+async function smartDeploy(service) {
+
+    const result = await postJson("/smart-deploy", {
+        service: service
+    });
+
+    await refreshAll();
+
+    if (result.status === "ok") {
+
+        document.getElementById("incidentPanel").innerText =
+            `Smart deploy selected ${result.selected_node} for ${serviceLabel(service)} with score ${result.score}.`;
+
+    } else {
+
+        document.getElementById("incidentPanel").innerText =
+            `Smart deploy failed: ${result.reason || "unknown reason"}.`;
+    }
+}
+
+async function loadAiSummary() {
+
+    const target = document.getElementById("aiSummary");
+
+    target.innerHTML =
+        `<div class="loading-line"></div>
+         <div class="muted mt">Generating AI analysis...</div>`;
+
+    const data = await getJson("/ai-summary");
+
+    document.getElementById("aiMode").innerText =
+        data.mode || "unknown";
+
+    target.innerHTML =
+        renderMarkdownLite(data.summary || "No summary returned.");
+}
+
+async function loadRisk() {
+
+    const root = document.getElementById("riskPanel");
+
+    try {
+
+        const data = await getJson("/risk");
+        const nodes = data.nodes || {};
+
+        root.innerHTML = "";
+
+        if (!Object.keys(nodes).length) {
+
+            root.innerHTML =
+                `<div class="empty-state">No risk data available.</div>`;
+
+            return;
+        }
+
+        for (const nodeId in nodes) {
+
+            const item = nodes[nodeId];
+
+            const level = item.risk_level || "unknown";
+
+            const cls =
+                level === "high" ? "risk-high"
+              : level === "medium" ? "risk-medium"
+              : "risk-low";
+
+            const div = document.createElement("div");
+            div.className = "risk-card";
+
+            div.innerHTML = `
+                <div class="risk-head">
+                    <strong>${escapeHtml(nodeId)}</strong>
+                    <span class="${cls}">
+                        ${escapeHtml(level)}
+                    </span>
+                </div>
+
+                <div class="risk-score">
+                    Score ${escapeHtml(item.score || 0)}
+                </div>
+
+                <p>${escapeHtml(item.recommendation || "")}</p>
+            `;
+
+            root.appendChild(div);
+        }
+
+    } catch (e) {
+
+        root.innerHTML =
+            `<div class="empty-state">Risk endpoint unavailable.</div>`;
+    }
+}
+
+async function loadIncidents() {
+
+    const panel = document.getElementById("incidentPanel");
+
+    panel.innerText = "Analyzing incidents...";
+
+    const data = await getJson("/incident-report");
+
+    panel.innerHTML = `
+        <strong>${escapeHtml(data.status || "status")}</strong><br>
+        ${escapeHtml(data.summary || "No incident data.")}
+    `;
+}
+
+setInterval(refreshAll, 3500);
+
+refreshAll();
+
+</script>
+</body>
+</html>
